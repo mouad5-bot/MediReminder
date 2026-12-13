@@ -6,7 +6,14 @@
     <string name="scheduled_reminders">Scheduled reminders</string>
     <string name="no_reminders_scheduled">No reminders scheduled</string>
     <string name="empty_title">No reminders yet</string>
-    <string name="empty_message">Tap Add Reminder to schedule a medication. Each reminder shows its time and repeat days.</string>
+    <string name="empty_message">Tap Add Reminder to schedule a medication. You will receive a notification when it is time.</string>
+    <string name="notification_channel_name">Medication reminders</string>
+    <string name="notification_channel_description">Alerts when it is time to take a medication</string>
+    <string name="notification_body">Time to take your dose · %1$s</string>
+    <string name="notification_permission_denied">Notifications are turned off, so reminders cannot alert you.</string>
+    <string name="exact_alarm_title">Allow exact alarms</string>
+    <string name="exact_alarm_message">Android needs permission to deliver the reminder at the exact time you chose.</string>
+    <string name="exact_alarm_settings">Open settings</string>
     <string name="medication_name">Medication name</string>
     <string name="reminder_time">Reminder time</string>
     <string name="repeat_on">Repeat on</string>

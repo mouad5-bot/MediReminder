@@ -1,17 +1,25 @@
 package com.example.medireminder;
 
+import android.Manifest;
 import android.app.TimePickerDialog;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.text.format.DateFormat;
 import android.view.View;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -27,9 +35,15 @@ import java.util.ArrayList;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final String STATE_REMINDERS = "state_reminders";
     private static final int DEFAULT_HOUR = 8;
     private static final int DEFAULT_MINUTE = 0;
+
+    private final ActivityResultLauncher<String> notificationPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                if (!granted) {
+                    Toast.makeText(this, R.string.notification_permission_denied, Toast.LENGTH_LONG).show();
+                }
+            });
 
     private RecyclerView reminderList;
     private View emptyState;
@@ -37,6 +51,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView textReminderCount;
     private final ArrayList<Reminder> reminders = new ArrayList<>();
     private ReminderAdapter adapter;
+    private boolean exactAlarmPromptShown;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -57,27 +72,24 @@ public class MainActivity extends AppCompatActivity {
             return insets;
         });
 
-        if (savedInstanceState != null) {
-            ArrayList<Reminder> restored = readReminders(savedInstanceState);
-            if (restored != null) {
-                reminders.addAll(restored);
-            }
-        }
-
+        reminders.addAll(ReminderStore.load(this));
         adapter = new ReminderAdapter(reminders, position -> {
-            reminders.remove(position);
+            Reminder removed = reminders.remove(position);
+            ReminderScheduler.cancel(this, removed);
+            ReminderStore.replaceAll(this, reminders);
             adapter.notifyItemRemoved(position);
             updateDashboard();
         });
         reminderList.setAdapter(adapter);
         buttonAddReminder.setOnClickListener(v -> showAddReminderDialog());
         updateDashboard();
+        requestNotificationPermissionIfNeeded();
     }
 
     @Override
-    protected void onSaveInstanceState(@NonNull Bundle outState) {
-        super.onSaveInstanceState(outState);
-        outState.putParcelableArrayList(STATE_REMINDERS, reminders);
+    protected void onResume() {
+        super.onResume();
+        ReminderScheduler.scheduleAll(this, reminders);
     }
 
     private void showAddReminderDialog() {
@@ -120,37 +132,74 @@ public class MainActivity extends AppCompatActivity {
                 .setPositiveButton(R.string.save, null)
                 .create();
 
-        dialog.setOnShowListener(shown -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String name = editName.getText() == null ? "" : editName.getText().toString().trim();
-            int daysMask = readDaysMask(chips);
-            boolean valid = true;
+        dialog.setOnShowListener(shown -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    String name = editName.getText() == null ? "" : editName.getText().toString().trim();
+                    int daysMask = readDaysMask(chips);
+                    boolean valid = true;
 
-            if (name.isEmpty()) {
-                layoutName.setError(getString(R.string.name_required));
-                editName.requestFocus();
-                valid = false;
-            } else {
-                layoutName.setError(null);
-            }
+                    if (name.isEmpty()) {
+                        layoutName.setError(getString(R.string.name_required));
+                        editName.requestFocus();
+                        valid = false;
+                    } else {
+                        layoutName.setError(null);
+                    }
 
-            if (daysMask == 0) {
-                textDaysError.setVisibility(View.VISIBLE);
-                valid = false;
-            } else {
-                textDaysError.setVisibility(View.GONE);
-            }
+                    if (daysMask == 0) {
+                        textDaysError.setVisibility(View.VISIBLE);
+                        valid = false;
+                    } else {
+                        textDaysError.setVisibility(View.GONE);
+                    }
 
-            if (!valid) {
-                return;
-            }
+                    if (!valid) {
+                        return;
+                    }
 
-            reminders.add(0, new Reminder(name, hour[0], minute[0], daysMask));
-            adapter.notifyItemInserted(0);
-            reminderList.scrollToPosition(0);
-            updateDashboard();
-            dialog.dismiss();
-        }));
+                    Reminder reminder = new Reminder(
+                            ReminderStore.nextId(this), name, hour[0], minute[0], daysMask);
+                    reminders.add(0, reminder);
+                    ReminderStore.replaceAll(this, reminders);
+                    ReminderScheduler.schedule(this, reminder);
+                    adapter.notifyItemInserted(0);
+                    reminderList.scrollToPosition(0);
+                    updateDashboard();
+                    dialog.dismiss();
+                    promptExactAlarmPermission();
+                }));
         dialog.show();
+    }
+
+    private void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return;
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+    }
+
+    private void promptExactAlarmPermission() {
+        if (exactAlarmPromptShown || ReminderScheduler.canScheduleExact(this)) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return;
+        }
+        exactAlarmPromptShown = true;
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.exact_alarm_title)
+                .setMessage(R.string.exact_alarm_message)
+                .setPositiveButton(R.string.exact_alarm_settings, (dialog, which) -> {
+                    Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
+                    intent.setData(Uri.parse("package:" + getPackageName()));
+                    startActivity(intent);
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     private void updateDashboard() {
@@ -187,14 +236,5 @@ public class MainActivity extends AppCompatActivity {
             }
         }
         return mask;
-    }
-
-    @Nullable
-    @SuppressWarnings("deprecation")
-    private ArrayList<Reminder> readReminders(@NonNull Bundle state) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            return state.getParcelableArrayList(STATE_REMINDERS, Reminder.class);
-        }
-        return state.getParcelableArrayList(STATE_REMINDERS);
     }
 }

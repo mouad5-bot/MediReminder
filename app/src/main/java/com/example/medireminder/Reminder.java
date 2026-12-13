@@ -17,12 +17,14 @@ public class Reminder implements Parcelable {
     private static final int WEEKDAYS = 0b0011111;
     private static final int WEEKENDS = 0b1100000;
 
+    private final int id;
     private final String name;
     private final int hour;
     private final int minute;
     private final int daysMask;
 
-    public Reminder(@NonNull String name, int hour, int minute, int daysMask) {
+    public Reminder(int id, @NonNull String name, int hour, int minute, int daysMask) {
+        this.id = id;
         this.name = name;
         this.hour = hour;
         this.minute = minute;
@@ -30,6 +32,7 @@ public class Reminder implements Parcelable {
     }
 
     private Reminder(@NonNull Parcel in) {
+        id = in.readInt();
         String parcelName = in.readString();
         name = parcelName == null ? "" : parcelName;
         hour = in.readInt();
@@ -48,6 +51,10 @@ public class Reminder implements Parcelable {
             return new Reminder[size];
         }
     };
+
+    public int getId() {
+        return id;
+    }
 
     @NonNull
     public String getName() {
@@ -118,6 +125,7 @@ public class Reminder implements Parcelable {
 
     @Override
     public void writeToParcel(@NonNull Parcel dest, int flags) {
+        dest.writeInt(id);
         dest.writeString(name);
         dest.writeInt(hour);
         dest.writeInt(minute);
