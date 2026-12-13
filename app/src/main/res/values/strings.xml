@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MediReminder</string>
+    <string name="dashboard_subtitle">Your medication schedule</string>
+    <string name="add_reminder">Add Reminder</string>
+    <string name="scheduled_reminders">Scheduled reminders</string>
+    <string name="no_reminders_scheduled">No reminders scheduled</string>
+    <string name="empty_title">No reminders yet</string>
+    <string name="empty_message">Tap Add Reminder to schedule a medication. Each reminder shows its time and repeat days.</string>
+    <string name="medication_name">Medication name</string>
+    <string name="reminder_time">Reminder time</string>
+    <string name="repeat_on">Repeat on</string>
+    <string name="select_day_error">Select at least one day.</string>
+    <string name="name_required">Enter a medication name.</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete_reminder">Remove reminder</string>
+    <string name="every_day">Every day</string>
+    <string name="weekdays">Weekdays</string>
+    <string name="weekends">Weekends</string>
+    <string name="day_mon">Mon</string>
+    <string name="day_tue">Tue</string>
+    <string name="day_wed">Wed</string>
+    <string name="day_thu">Thu</string>
+    <string name="day_fri">Fri</string>
+    <string name="day_sat">Sat</string>
+    <string name="day_sun">Sun</string>
+
+    <string-array name="day_short_names">
+        <item>@string/day_mon</item>
+        <item>@string/day_tue</item>
+        <item>@string/day_wed</item>
+        <item>@string/day_thu</item>
+        <item>@string/day_fri</item>
+        <item>@string/day_sat</item>
+        <item>@string/day_sun</item>
+    </string-array>
+
+    <plurals name="reminder_count">
+        <item quantity="one">%d reminder</item>
+        <item quantity="other">%d reminders</item>
+    </plurals>
+</resources>
